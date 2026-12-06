@@ -1,0 +1,101 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ContactCategory {
+  PERSONAL
+  COMMERCIAL
+  UNCLASSIFIED
+}
+
+enum ConsentStatus {
+  PENDING
+  OPTED_IN
+  OPTED_OUT
+}
+
+enum CampaignStatus {
+  DRAFT
+  READY
+  QUEUED
+  PROCESSING
+  COMPLETED
+  CANCELLED
+}
+
+enum RecipientStatus {
+  PENDING
+  QUEUED
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  SKIPPED
+}
+
+model Contact {
+  id          String           @id @default(cuid())
+  phone       String           @unique
+  name        String?
+  category    ContactCategory  @default(UNCLASSIFIED)
+  consent     ConsentStatus    @default(PENDING)
+  consentAt   DateTime?
+  consentNote String?
+  source      String           @default("whatsapp_sync")
+  lastSeenAt  DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  recipients  CampaignRecipient[]
+
+  @@index([category, consent])
+}
+
+model Campaign {
+  id             String           @id @default(cuid())
+  title          String
+  message        String
+  templateName   String?
+  status         CampaignStatus   @default(DRAFT)
+  createdAt      DateTime         @default(now())
+  scheduledAt    DateTime?
+  startedAt      DateTime?
+  completedAt   DateTime?
+  recipients     CampaignRecipient[]
+}
+
+model CampaignRecipient {
+  id                String          @id @default(cuid())
+  campaignId        String
+  contactId         String
+  status            RecipientStatus @default(PENDING)
+  providerMessageId String?         @unique
+  errorCode         String?
+  errorMessage      String?
+  queuedAt          DateTime?
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  readAt            DateTime?
+  createdAt         DateTime        @default(now())
+  campaign          Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contact           Contact         @relation(fields: [contactId], references: [id])
+
+  @@unique([campaignId, contactId])
+  @@index([campaignId, status])
+}
+
+model WebhookEvent {
+  id          String   @id @default(cuid())
+  provider    String
+  eventKey    String   @unique
+  eventType   String
+  payload     Json
+  processedAt DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([processedAt, createdAt])
+}
